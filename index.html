@@ -2084,7 +2084,9 @@ function renderRW() {
       : vista.meses + (vista.meses === 1 ? " mes" : " meses");
   document.getElementById("rw-hasta").textContent = vista.fecha
     ? "hasta " + vista.fecha + (vista.meses_sin_hogar && vista.meses_sin_hogar !== vista.meses
-        ? " · " + vista.meses_sin_hogar + " sin el ingreso de las terapias" : "")
+        // El nombre sale de la configuracion: decia "las terapias" escrito a
+        // mano, y el 05-12-2026 el ingreso recurrente paso a ser otro.
+        ? " · " + vista.meses_sin_hogar + " sin " + (r.hogar_nombre || "el ingreso recurrente") : "")
     : "el flujo alcanza sin consumir fondos";
   // Menos de 6 meses es zona de decisión, no de observación. El color del
   // borde solo pasaba desapercibido: ahora va también la palabra.
