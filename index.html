@@ -2074,7 +2074,11 @@ function renderRW() {
           ". ") +
       (mes.tarde
         ? "Pídelo hoy: llega el <b>" + esc(mes.llegaria_el || "") + "</b>."
-        : "Pídelo antes del <b>" + esc(mes.pedir_antes_de || "") + "</b>.")
+        : "Pídelo antes del <b>" + esc(mes.pedir_antes_de || "") + "</b> para no bajar del colchón" +
+          // Lo mas tarde posible: cada dia mas, la inversion sigue rentando.
+          (mes.pedir_a_mas_tardar && mes.pedir_a_mas_tardar !== mes.pedir_antes_de
+            ? ", o a más tardar el <b>" + esc(mes.pedir_a_mas_tardar) + "</b> para no quedar en rojo" : "") +
+          ".")
     : "Este mes no necesitas mover plata de la inversión.";
 
   // El número principal: el escenario prudente, sin contar la ayuda de terceros
