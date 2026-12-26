@@ -2169,6 +2169,10 @@ function renderRW() {
   const t = r.tendencia || {};
 
   document.getElementById("rw-fondos").textContent = clp(r.fondos);
+  // Lo gastado y no pagado: sin decirlo, fondos y meses no cuadran a mano.
+  if (r.por_pagar)
+    document.getElementById("rw-hero-accion").innerHTML +=
+      " Los meses ya descuentan <b>" + clp(r.por_pagar) + "</b> de tarjeta y cuentas de este mes que aún no pagas.";
   document.getElementById("rw-fondos-sub").textContent =
     clp(r.saldo_cuenta) + " en cuenta · " + clp(r.inversiones) + " invertido";
 
