@@ -1312,9 +1312,16 @@ function mostrar(datos) {
     }
     if (!DATA.datos_hasta) { el.textContent = "generado " + DATA.generado_en; return; }
     el.textContent = "datos al " + DATA.datos_hasta + " · generado " + DATA.generado_en;
-    if (atraso !== null && atraso >= 2) {
+    // Dos dias sin compras es un feriado; con tres ya conviene mirar. Y si lo
+    // que falta son los avisos de credito, se dice eso: los de debito seguian
+    // llegando y tapaban que los otros llevaban trece dias sin entrar.
+    const tc = DATA.aviso_credito || {};
+    const sinTC = (tc.dias || 0) >= 7;
+    if (sinTC || (atraso !== null && atraso >= 3)) {
       const av = document.createElement("span");
-      av.textContent = " ⚠ sin movimientos nuevos hace " + atraso + " días";
+      av.textContent = sinTC
+        ? " ⚠ BCI no avisa compras con crédito desde el " + tc.hasta
+        : " ⚠ sin movimientos nuevos hace " + atraso + " días";
       av.style.cssText = "background:#e34948;color:#fff;padding:2px 8px;"
                        + "border-radius:10px;margin-left:8px;font-weight:600";
       el.appendChild(av);
