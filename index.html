@@ -800,7 +800,7 @@
         <div style="font-weight:700" id="rw-alerta-titulo"></div>
         <p id="rw-alerta-msg" style="font-size:1.02rem;margin:6px 0 10px"></p>
         <table>
-          <thead><tr><th>Cuándo</th><th>Qué se paga</th><th class="num">Monto</th></tr></thead>
+          <thead><tr><th>Cuándo</th><th>Qué se mueve</th><th class="num">Monto</th></tr></thead>
           <tbody id="rw-alerta-detalle"></tbody>
         </table>
       </div>
@@ -2075,7 +2075,7 @@ function renderRW() {
     msg.style.color = al.nivel === "urgente" ? "var(--red)" : "var(--tinta)";
     document.getElementById("rw-alerta-detalle").innerHTML = (al.detalle || []).map(d =>
       "<tr><td>" + esc(d.fecha) + "</td><td>" + esc(d.concepto) +
-      "</td><td class='num'>" + clp(d.monto) + "</td></tr>").join("");
+      "</td><td class='num'>" + (d.entra ? "+" : "−") + clp(d.monto) + "</td></tr>").join("");
   } else {
     box.style.display = "none";
   }
