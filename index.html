@@ -816,6 +816,16 @@
       <p class="an-nota" id="rw-cal-nota" style="margin-top:12px"></p>
     </div>
 
+    <div class="card-full" id="rw-card-proyecto" style="display:none">
+      <div class="card-title" id="rw-proy-titulo"></div>
+      <p class="an-nota" id="rw-proy-intro"></p>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>Qué</th><th>Cuándo</th><th>Estado</th><th class="num">Monto</th></tr></thead>
+        <tbody id="rw-proy-filas"></tbody>
+      </table></div>
+      <p class="an-nota" id="rw-proy-nota" style="margin-top:12px"></p>
+    </div>
+
     <div class="card-full" id="rw-card-seguimiento" style="display:none">
       <div class="card-title">Lo que el tablero te recomendó</div>
       <p class="an-nota">Se verifica mirando la cuenta, no preguntándote: un
@@ -1449,7 +1459,9 @@ function pintarHeroRT(o) {
   // uno la hacía por su lado y daban $189.368 y $162.801 para lo mismo: dos
   // cifras del mismo dato en la misma pantalla es peor que no mostrar ninguna.
   const an = (typeof analizar === "function") ? analizar("curso") : null;
-  const dif = an ? (an.real - an.esperadoHoy) : ((o.gasto_mes || 0) - (o.esperado || 0));
+  const delProyecto = o.proyecto_mes || 0;
+  const habitual = (o.gasto_mes || 0) - delProyecto;
+  const dif = an ? (an.real - an.esperadoHoy) : (habitual - (o.esperado || 0));
   const base = an ? an.esperadoHoy : (o.esperado || 0);
   const pct = base ? Math.round(dif / base * 100) : 0;
   const bien = dif <= 0;
@@ -1463,7 +1475,7 @@ function pintarHeroRT(o) {
     ? "Vas <b>" + clp(Math.abs(dif)) + "</b> bajo tu ritmo habitual."
     : "Vas <b>" + clp(dif) + "</b> sobre tu ritmo habitual.";
   const proy = o.dias_mes && o.dia
-    ? Math.round((o.gasto_mes || 0) / o.dia * o.dias_mes) : 0;
+    ? Math.round(habitual / o.dia * o.dias_mes) : 0;
   // Y el aviso que faltaba: este número está incompleto por construcción.
   // Durante el mes se mide con notificaciones, y hay compras que no generan
   // ninguna -el minimarket, la panadería, las que el banco resume como
@@ -1479,7 +1491,10 @@ function pintarHeroRT(o) {
           "así que este total va a subir.")
     : "";
   document.getElementById("rt-hero-accion").innerHTML =
-    "Llevas " + clp(o.gasto_mes) + " en " + o.n_movs + " movimientos. " +
+    "Llevas " + clp(habitual) + " en " + o.n_movs + " movimientos" +
+    (delProyecto ? ", y aparte <b>" + clp(delProyecto) + "</b> de " +
+      esc(((DATA.runway || {}).proyecto || {}).nombre || "la compra grande") +
+      " (ver Cuánto alcanza)" : "") + ". " +
     (temprano
       ? "A este ritmo cerrarías en <b>" + clp(proy) + "</b>, pero van pocos días: " +
         "una compra grande mueve la proyección entera."
@@ -1522,9 +1537,13 @@ function pintarHeroOF(k) {
   // La comparación limpia le devuelve su cuota al mes anterior: descontarle el
   // atraso solo a agosto lo mediría contra un julio al que le falta la suya.
   let extra = "";
+  if (c.proyecto)
+    extra += "<div class='hero-nota'>De ese total, <b>" + clp(c.proyecto) + "</b> son de " +
+      esc(((DATA.runway || {}).proyecto || {}).nombre || "la compra grande") +
+      ". Las comparaciones no lo cuentan.</div>";
   if (c.atrasado) {
     const sa = c.solo_mes_vs_anterior;
-    extra = "<div class='hero-nota'>De ese total, <b>" + clp(c.atrasado) +
+    extra += "<div class='hero-nota'>De ese total, <b>" + clp(c.atrasado) +
       "</b> (" + c.pct_atrasado + "%) son cuotas atrasadas de meses anteriores. " +
       "Solo lo del mes: <b>" + clp(c.solo_mes) + "</b>" +
       (sa ? " — " + flecha(sa.monto) + " " + clp(Math.abs(sa.monto)) + " (" +
@@ -1591,7 +1610,7 @@ function renderRT() {
 
   const cardT = document.getElementById("rt-card-tend");
   if (esActual && o.esperado) {
-    const dif = o.gasto_mes - o.esperado;
+    const dif = o.gasto_mes - (o.proyecto_mes || 0) - o.esperado;
     document.getElementById("rt-tend").textContent = (dif >= 0 ? "+" : "−") + clp(Math.abs(dif)).slice(1);
     document.getElementById("rt-tend-sub").textContent = "esperado a hoy: " + clp(o.esperado);
     cardT.style.borderTopColor = dif > 0 ? "var(--red)" : "var(--green)";
@@ -1770,6 +1789,32 @@ function pintarAnomalias(r) {
 // El tablero decía "rescata 3.750.000 antes del 10" y ahí terminaba. Nadie
 // comprobaba el 11 si pasó, y al mes siguiente repetía el aviso como si fuera
 // nuevo. La verificación mira la cuenta: un rescate deja un abono grande.
+// Una compra grande con financiamiento propio: sin esto, la plata "se esfuma".
+function pintarProyecto(r) {
+  const p = r.proyecto, card = document.getElementById("rw-card-proyecto");
+  if (!card) return;
+  if (!p || p.terminado) { card.style.display = "none"; return; }
+  card.style.display = "";
+  document.getElementById("rw-proy-titulo").textContent = p.nombre;
+  document.getElementById("rw-proy-intro").innerHTML =
+    "Cuesta <b>" + clp(p.costo) + "</b> en total" +
+    (p.aportes ? "; " + clp(p.aportes) + " son regalo" : "") +
+    (p.ventas ? " y " + clp(p.ventas) + " de una venta" : "") +
+    ". De tu bolsillo salen <b>" + clp(p.costo_propio) + "</b>, ya descontados de los meses que alcanzan.";
+  const color = {hecho: "var(--green)", pendiente: "var(--muted)", atrasado: "var(--red)"};
+  const texto = {hecho: "hecho", pendiente: "pendiente", atrasado: "¿ya ocurrió? confírmalo"};
+  document.getElementById("rw-proy-filas").innerHTML = (p.eventos || []).map(e =>
+    "<tr><td>" + esc(e.concepto) + "</td><td>" + esc(e.fecha) + "</td><td style='color:" +
+    (color[e.estado] || "inherit") + "'>" + esc(texto[e.estado] || e.estado) +
+    "</td><td class='num'>" + (e.entra ? "+" : "−") + clp(e.monto) +
+    (e.estimado ? " aprox." : "") + "</td></tr>").join("");
+  document.getElementById("rw-proy-nota").innerHTML =
+    (p.deuda ? "Deuda del préstamo: <b>" + clp(p.deuda) + "</b>. " : "") +
+    (p.meses_sin_venta !== null && p.meses_sin_venta !== undefined
+      ? "Si la venta no se concreta, los fondos alcanzan <b>" + p.meses_sin_venta + " meses</b>. " : "") +
+    "La venta y la devolución no cuentan en el flujo del mes hasta que ocurran.";
+}
+
 function pintarSeguimiento(r) {
   const sg = r.seguimiento;
   const card = document.getElementById("rw-card-seguimiento");
@@ -2187,7 +2232,7 @@ function renderRW() {
       : "";
   } else { notaCuo.textContent = ""; }
 
-  pintarSeguimiento(r);
+  pintarProyecto(r); pintarSeguimiento(r);
   pintarRescate(r);
   pintarCalendario(r);
   pintarAnomalias(r);
@@ -2970,7 +3015,9 @@ function analizar(modo) {
   const previos = meses.filter(m => m !== objetivo);
   if (!previos.length) return null;
 
-  const gasto = o.feed.filter(m => m.gasto);
+  // La compra grande declarada como proyecto se ve en la lista, pero no es
+  // ritmo: con ella, cualquier mes parece un descontrol.
+  const gasto = o.feed.filter(m => m.gasto && !m.proyecto);
   const delMes = gasto.filter(m => m.mes === objetivo);
   // El mes cerrado se compara completo; el mes en curso, prorrateado al día
   const prop = modo === "cerrado" ? 1 : o.dia / o.dias_mes;
