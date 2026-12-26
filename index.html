@@ -2048,7 +2048,12 @@ function renderRW() {
     msg += "Para llegar al " + mes.minimo.fecha + " sin bajar de " +
       clp(mes.colchon || 400000) + " rescata " + clp(mes.rescatar) +
       " de la inversión. ";
-    msg += mes.tarde
+    msg += mes.puente
+      ? "Pídelo a más tardar el " + mes.pedir_a_mas_tardar + ": es para el pago del " +
+        mes.puente.pago + ". Antes solo faltan " + clp(mes.puente.monto) + " desde el " +
+        mes.puente.desde + "; deja cuentas por ese monto para el " + mes.puente.hasta +
+        ", cuando ya entró plata."
+      : mes.tarde
       ? "Pídelo hoy: llega el " + mes.llegaria_el + "."
       : "Pídelo antes del " + mes.pedir_antes_de + " para que llegue a tiempo " +
         "(el saldo baja del mínimo el " + mes.dia_critico + ").";
@@ -2117,7 +2122,9 @@ function renderRW() {
         : "Necesitas rescatar <b>" + clp(mes.rescatar) + "</b> de la inversión" +
           ((mes.minimo || {}).fecha ? " para llegar al <b>" + esc(mes.minimo.fecha) + "</b> con colchón" : "") +
           ". ") +
-      (mes.tarde
+      (mes.puente
+        ? "Pídelo a más tardar el <b>" + esc(mes.pedir_a_mas_tardar) + "</b>."
+        : mes.tarde
         ? "Pídelo hoy: llega el <b>" + esc(mes.llegaria_el || "") + "</b>."
         : "Pídelo antes del <b>" + esc(mes.pedir_antes_de || "") + "</b> para no bajar del colchón" +
           // Lo mas tarde posible: cada dia mas, la inversion sigue rentando.
