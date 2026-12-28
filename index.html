@@ -1761,7 +1761,8 @@ function pintarCuenta(r, vista) {
       ? (vista.serie || []).filter(s => b.solo.includes(+s.mes.slice(5, 7))).map(s => mesCorto(s.mes)) : null;
     if (caen && !caen.length) return;
     h += f("&nbsp;&nbsp;" + esc(b.concepto) + (caen ? ": sin cuota en " + caen.join(" y ")
-      : ": baja desde " + mesCorto(b.desde)), "+" + clp(b.monto));
+      : (b.monto < 0 ? ": nuevo desde " : ": baja desde ") + mesCorto(b.desde)),
+      b.monto < 0 ? menos(-b.monto) : "+" + clp(b.monto));
   });
   if (r.hogar) h += f("Ingreso mensual: " + esc(r.hogar_nombre || "recurrente"), "+" + clp(r.hogar));
   const est = (vista.serie || []).filter(s => s.estacional);
