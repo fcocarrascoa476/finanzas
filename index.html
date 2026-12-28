@@ -2123,7 +2123,9 @@ function renderRW() {
     msg += mes.puente
       ? "Pídelo a más tardar el " + mes.pedir_a_mas_tardar + ": es para el pago del " +
         mes.puente.pago + ". Antes solo faltan " + clp(mes.puente.monto) + " desde el " +
-        mes.puente.desde + "; deja cuentas por ese monto para el " + mes.puente.hasta +
+        mes.puente.desde + "; deja " + (mes.puente.espera
+          ? "el pago de " + mes.puente.espera + " (aún no vence)" : "cuentas por ese monto") +
+        " para el " + mes.puente.hasta +
         ", cuando ya entró plata."
       : mes.tarde
       ? "Pídelo hoy: llega el " + mes.llegaria_el + "."
@@ -2195,7 +2197,9 @@ function renderRW() {
           ((mes.minimo || {}).fecha ? " para llegar al <b>" + esc(mes.minimo.fecha) + "</b> con colchón" : "") +
           ". ") +
       (mes.puente
-        ? "Pídelo a más tardar el <b>" + esc(mes.pedir_a_mas_tardar) + "</b>."
+        ? "Pídelo a más tardar el <b>" + esc(mes.pedir_a_mas_tardar) + "</b>" +
+          (mes.puente.espera ? " y paga <b>" + esc(mes.puente.espera) + "</b> el " +
+            esc(mes.puente.hasta) + ", cuando ya entró plata" : "") + "."
         : mes.tarde
         ? "Pídelo hoy: llega el <b>" + esc(mes.llegaria_el || "") + "</b>."
         : "Pídelo antes del <b>" + esc(mes.pedir_antes_de || "") + "</b> para no bajar del colchón" +
