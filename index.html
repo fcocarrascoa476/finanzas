@@ -763,6 +763,16 @@
       </div>
     </div>
 
+    <div class="card-full" id="rw-card-cuenta">
+      <div class="card-title">La cuenta completa</div>
+      <div style="overflow-x:auto"><table><tbody id="rw-cuenta"></tbody></table></div>
+      <p class="an-nota" style="margin:16px 0 6px"><b>Qué tan firme es esa fecha</b> &mdash;
+        lo mismo, moviendo una sola cosa a la vez.</p>
+      <div style="overflow-x:auto"><table><tbody id="rw-casos"></tbody></table></div>
+      <p class="an-nota" style="margin-top:12px">El gasto sube mes a mes con la inflación. No cuenta la rentabilidad de la inversión
+        ni ingresos sin confirmar.</p>
+    </div>
+
     <details class="card-full" open><summary>Cuánto gastas realmente</summary>
       <p class="an-nota">Elige con qué medida proyectar: cambia el runway, el
         gráfico y el aviso de rescate. Cuando las cuatro se parecen, el número
@@ -1478,11 +1488,12 @@ function pintarHeroRT(o) {
   box.className = "hero" + (bien ? " ok" : "");
   document.getElementById("rt-hero-estado").textContent =
     esc(o.mes_label || "Mes en curso") + " · día " + o.dia + " de " + o.dias_mes;
+  const contra = "tus últimos " + (o.meses_base || "") + " meses";
   document.getElementById("rt-hero-frase").innerHTML = bien
-    ? "Vas <b>" + clp(Math.abs(dif)) + "</b> bajo tu ritmo habitual."
-    : "Vas <b>" + clp(dif) + "</b> sobre tu ritmo habitual.";
-  const proy = o.dias_mes && o.dia
-    ? Math.round(habitual / o.dia * o.dias_mes) : 0;
+    ? "Vas <b>" + clp(Math.abs(dif)) + "</b> bajo " + contra + "."
+    : "Vas <b>" + clp(dif) + "</b> sobre " + contra + ".";
+  const proy = o.proyectado || (o.dias_mes && o.dia
+    ? Math.round(habitual / o.dia * o.dias_mes) : 0);
   // Y el aviso que faltaba: este número está incompleto por construcción.
   // Durante el mes se mide con notificaciones, y hay compras que no generan
   // ninguna -el minimarket, la panadería, las que el banco resume como
@@ -1505,8 +1516,8 @@ function pintarHeroRT(o) {
     (temprano
       ? "A este ritmo cerrarías en <b>" + clp(proy) + "</b>, pero van pocos días: " +
         "una compra grande mueve la proyección entera."
-      : "A este ritmo cerrarías en <b>" + clp(proy) + "</b>, contra un promedio de " +
-        clp(o.promedio_mes) + ".") + aviso;
+      : "A este ritmo cerrarías en <b>" + clp(proy) + "</b>, contra " +
+        clp(o.promedio_mes) + " de promedio en " + contra + ".") + aviso;
 }
 
 function pintarHeroOF(k) {
@@ -1625,7 +1636,8 @@ function renderRT() {
   if (esActual && o.esperado) {
     const dif = o.gasto_mes - (o.proyecto_mes || 0) - o.esperado;
     document.getElementById("rt-tend").textContent = (dif >= 0 ? "+" : "−") + clp(Math.abs(dif)).slice(1);
-    document.getElementById("rt-tend-sub").textContent = "esperado a hoy: " + clp(o.esperado);
+    document.getElementById("rt-tend-sub").textContent = "tus últimos " + (o.meses_base || "") +
+      " meses a esta altura: " + clp(o.esperado);
     cardT.style.borderTopColor = dif > 0 ? "var(--red)" : "var(--green)";
   } else {
     document.getElementById("rt-tend").textContent = "—";
@@ -1717,6 +1729,42 @@ function mesCorto(clave) {          // "2026-08" -> "agosto"
   const n = parseInt(String(clave).slice(5, 7), 10);
   return (n >= 1 && n <= 12) ? LARGO[n - 1] : String(clave);
 }
+// "2027-08-28" -> "28 de agosto de 2027". 7.9 -> "7,9 meses".
+function fechaLarga(iso) {
+  return iso ? parseInt(iso.slice(8, 10), 10) + " de " + mesCorto(iso) + " de " + iso.slice(0, 4) : "";
+}
+const mesesTexto = v => v == null ? "sin límite"
+  : String(v).replace(".", ",") + (v === 1 ? " mes" : " meses");
+
+// De los fondos a la fecha, sin saltos: cada peso que se suma o se resta está
+// aquí, para poder rehacer la cuenta a mano.
+function pintarCuenta(r, vista) {
+  const p = r.proyecto, f = (t, v, fuerte) => "<tr" +
+    (fuerte ? " style='font-weight:700;border-top:2px solid var(--muted)'" : "") +
+    "><td>" + t + "</td><td class='num'>" + v + "</td></tr>";
+  const menos = v => "−" + clp(v);
+  const neto = p ? p.neto_pendiente : 0;
+  let h = f("Inversión, cuenta y efectivo", clp(r.fondos));
+  if (r.por_pagar) h += f("Tarjeta y cuentas de este mes, por pagar", menos(r.por_pagar));
+  if (neto) h += f("Lo que falta pagar de " + esc(p.nombre) + ", neto de aportes y venta",
+                   neto < 0 ? menos(-neto) : clp(neto));
+  if (r.deuda_tarjeta) h += f("Compras y cuotas que vienen en las próximas facturas", menos(r.deuda_tarjeta));
+  if (r.resto_mes) h += f("Lo que queda por gastar este mes", menos(r.resto_mes));
+  h += f("Libre para los meses que vienen", clp(r.libre), true);
+  h += f("Gasto mensual", menos(vista.burn));
+  (r.bajas || []).forEach(b => {
+    h += f("&nbsp;&nbsp;" + esc(b.concepto) + ": baja desde " + mesCorto(b.desde), "+" + clp(b.monto));
+  });
+  if (r.hogar) h += f("Ingreso mensual: " + esc(r.hogar_nombre || "recurrente"), "+" + clp(r.hogar));
+  const est = (vista.serie || []).filter(s => s.estacional);
+  if (est.length) h += f("Gastos de una vez al año (" + est.map(s => mesCorto(s.mes)).join(", ") + ")",
+                         menos(est.reduce((a, s) => a + s.estacional, 0)));
+  h += f("Alcanza hasta el " + (fechaLarga(vista.agota) || "—"), mesesTexto(vista.meses), true);
+  document.getElementById("rw-cuenta").innerHTML = h;
+  document.getElementById("rw-casos").innerHTML = (r.casos || []).map(c =>
+    f(esc(c.concepto), mesesTexto(c.meses) + (c.agota ? " · " + fechaLarga(c.agota) : ""))).join("");
+}
+
 function mesEnCurso() {
   const h = new Date();
   return h.getFullYear() + "-" + String(h.getMonth() + 1).padStart(2, "0");
@@ -1754,21 +1802,21 @@ function pintarEscenarios(r) {
     "<div class='esc-caja" + (i === ESC_SEL ? " sel" : "") + "'>" +
     "<div class='esc-tit'>" + esc(e.etiqueta) + "</div>" +
     "<div class='esc-gasto'>" + clp(e.burn) + "</div>" +
-    "<div class='esc-meses'>alcanza <b>" + (e.meses == null ? "—" : e.meses + " meses") +
-    "</b>" + (e.fecha ? " · hasta " + esc(e.fecha) : "") + "</div>" +
+    "<div class='esc-meses'>alcanza <b>" + mesesTexto(e.meses_exactos) +
+    "</b>" + (e.agota ? " · hasta el " + fechaLarga(e.agota) : "") + "</div>" +
     "</div>").join("");
 
   // Qué tan lejos están entre sí: es la medida de confianza del número
   const vals = escs.map(e => e.burn).filter(v => v > 0);
   const min = Math.min(...vals), max = Math.max(...vals);
   const disp = max ? (max - min) / max : 0;
-  const meses = escs.map(e => e.meses).filter(v => v != null);
+  const meses = escs.map(e => e.meses_exactos).filter(v => v != null);
   document.getElementById("rw-esc-nota").innerHTML =
     "<span class='esc-rango' style='display:block'>" +
     (disp < 0.25
       ? "Las cuatro medidas van de <b>" + clp(min) + "</b> a <b>" + clp(max) +
         "</b>. Están cerca, así que la proyección es confiable: entre <b>" +
-        Math.min(...meses) + "</b> y <b>" + Math.max(...meses) + " meses</b>."
+        String(Math.min(...meses)).replace(".", ",") + "</b> y <b>" + mesesTexto(Math.max(...meses)) + "</b>."
       : "Las medidas van de <b>" + clp(min) + "</b> a <b>" + clp(max) +
         "</b>, una diferencia grande. Suele significar que algún mes trae un " +
         "gasto fuera de lo común: mira el escenario <i>sin gastos únicos</i>.") +
@@ -1824,7 +1872,7 @@ function pintarProyecto(r) {
   document.getElementById("rw-proy-nota").innerHTML =
     (p.deuda ? "Deuda del préstamo: <b>" + clp(p.deuda) + "</b>. " : "") +
     (p.meses_sin_venta !== null && p.meses_sin_venta !== undefined
-      ? "Si la venta no se concreta, los fondos alcanzan <b>" + p.meses_sin_venta + " meses</b>. " : "") +
+      ? "Si la venta no se concreta, los fondos alcanzan <b>" + mesesTexto(p.meses_sin_venta) + "</b>. " : "") +
     "La venta y la devolución no cuentan en el flujo del mes hasta que ocurran.";
 }
 
@@ -2101,8 +2149,8 @@ function renderRW() {
   // El escenario elegido manda sobre meses, fecha y serie. Si no hay ninguno,
   // se cae a lo que trae el runway, que es como funcionaba antes.
   const vista = eSel
-    ? { meses: eSel.meses, fecha: eSel.fecha, burn: eSel.burn,
-        meses_sin_hogar: eSel.meses_sin_hogar, serie: eSel.serie }
+    ? { meses: eSel.meses_exactos, agota: eSel.agota, burn: eSel.burn,
+        meses_sin_hogar: eSel.meses_sin_hogar_exactos, serie: eSel.serie }
     : r;
 
   // El titular: cómo estás y qué hacer, en una frase.
@@ -2110,8 +2158,8 @@ function renderRW() {
   // Antes había que leer "Alcanza para 11 meses" en una tarjeta, buscar la
   // alarma en otra y cruzarlas mentalmente para saber si el mes está resuelto.
   const heroBox = document.getElementById("rw-hero");
-  const mesesTxt = vista.meses === null ? "sin límite"
-    : vista.meses + (vista.meses === 1 ? " mes" : " meses");
+  const mesesTxt = mesesTexto(vista.meses);
+  pintarCuenta(r, vista);
   const holgado = vista.meses === null || vista.meses > 12;
   heroBox.className = "hero" + (holgado ? " ok" : "");
   document.getElementById("rw-hero-estado").textContent =
@@ -2119,8 +2167,8 @@ function renderRW() {
     : vista.meses <= 6 ? "Situación apretada"
     : vista.meses <= 12 ? "Con margen, pero el reloj corre" : "Con holgura";
   document.getElementById("rw-hero-frase").innerHTML =
-    "Te alcanza para <b>" + mesesTxt + "</b>" +
-    (vista.fecha ? ", hasta " + esc(vista.fecha) : "") + ".";
+    "Te alcanza " + (vista.agota ? "hasta el <b>" + fechaLarga(vista.agota) + "</b>: " : "para ") +
+    "<b>" + mesesTxt + "</b>.";
   // Las mismas dos cifras que la caja de alerta, con su horizonte a la vista.
   // Decia "Este mes necesitas rescatar" con `rescatar`, que cubre 35 dias: el
   // 22-10-2026 mostraba 5.200.000 "este mes" cuando el mes pedia 3.400.000 y
@@ -2149,13 +2197,12 @@ function renderRW() {
   // El número principal: el escenario prudente, sin contar la ayuda de terceros
   const card = document.getElementById("rw-card-meses");
   document.getElementById("rw-meses").textContent =
-    vista.meses === null ? "sin límite"
-      : vista.meses + (vista.meses === 1 ? " mes" : " meses");
-  document.getElementById("rw-hasta").textContent = vista.fecha
-    ? "hasta " + vista.fecha + (vista.meses_sin_hogar && vista.meses_sin_hogar !== vista.meses
+    mesesTxt;
+  document.getElementById("rw-hasta").textContent = vista.agota
+    ? "hasta el " + fechaLarga(vista.agota) + (vista.meses_sin_hogar && vista.meses_sin_hogar !== vista.meses
         // El nombre sale de la configuracion: decia "las terapias" escrito a
         // mano, y el 05-12-2026 el ingreso recurrente paso a ser otro.
-        ? " · " + vista.meses_sin_hogar + " sin " + (r.hogar_nombre || "el ingreso recurrente") : "")
+        ? " · " + mesesTexto(vista.meses_sin_hogar) + " sin " + (r.hogar_nombre || "el ingreso recurrente") : "")
     : "el flujo alcanza sin consumir fondos";
   // Menos de 6 meses es zona de decisión, no de observación. El color del
   // borde solo pasaba desapercibido: ahora va también la palabra.
@@ -2348,12 +2395,12 @@ function renderRW() {
     // abajo, decía que sin ese ingreso el plazo "baja" a 12: el plazo
     // reducido era mayor que el titular, en la misma pantalla.
     const mesesCon = vista.meses, mesesSin = vista.meses_sin_hogar;
-    const dif = (mesesCon !== null && mesesSin !== null) ? mesesCon - mesesSin : null;
+    const dif = (mesesCon !== null && mesesSin !== null) ? Math.round((mesesCon - mesesSin) * 10) / 10 : null;
     notas.push("El número de arriba <b>incluye</b> " + clp(r.hogar) + " al mes de " +
       esc(r.hogar_nombre || "ingreso del hogar") +
       (mesesSin === null || mesesSin === undefined ? "."
-        : ". Sin ese ingreso el plazo baja a <b>" + mesesSin + " meses</b>" +
-          (dif ? ": son " + dif + (dif === 1 ? " mes" : " meses") + " de diferencia." : ".")));
+        : ". Sin ese ingreso el plazo baja a <b>" + mesesTexto(mesesSin) + "</b>" +
+          (dif ? ": son " + mesesTexto(dif) + " de diferencia." : ".")));
   }
   notas.push("De tu gasto mensual, <b>" + clp(r.comprometido) + " está decidido</b> antes de " +
     "que empiece el mes: dividendo, servicios básicos y cuotas ya tomadas. " +
@@ -2557,13 +2604,14 @@ function pintarComparativo(o) {
   const previos = c.totales.slice(0, n - 1)
     .filter((_, i) => malos.indexOf(i) < 0);
   const base = previos.length ? previos : c.totales.slice(0, n - 1);
-  const prom = base.reduce((a, b) => a + b, 0) / base.length;
+  // La misma vara que el titular de esta pestaña.
+  const prom = o.esperado || base.reduce((a, b) => a + b, 0) / base.length;
   const dif = act - prom, pct = prom ? Math.round(100 * dif / prom) : 0;
   const el = document.getElementById("rt-comp-resumen");
   el.textContent = "A esta altura del mes llevas " + clp(act) + ", " +
     Math.abs(pct) + "% " + (dif >= 0 ? "más" : "menos") +
-    " que el promedio del mismo tramo (" + clp(Math.round(prom)) + ")" +
-    (malos.length ? ", sin contar los meses a los que les faltaron avisos." : ".");
+    " que tus últimos " + (o.meses_base || base.length) + " meses en el mismo tramo (" + clp(Math.round(prom)) + ")" +
+    (!o.meses_ritmo && malos.length ? ", sin contar los meses a los que les faltaron avisos." : ".");
   el.style.color = dif > 0 ? "var(--red)" : "var(--green)";
 }
 
@@ -3040,7 +3088,10 @@ function analizar(modo) {
     : o.mes_actual;
   if (!objetivo) return null;
   const meses = todos.filter(m => m <= objetivo);
-  const previos = meses.filter(m => m !== objetivo);
+  // El mes en curso se mide contra los últimos meses cortados al mismo día; la
+  // referencia la calcula el backend una sola vez y todas las vistas la leen.
+  const ritmo = modo !== "cerrado" && o.meses_ritmo;
+  const previos = ritmo || meses.filter(m => m !== objetivo);
   if (!previos.length) return null;
 
   // La compra grande declarada como proyecto se ve en la lista, pero no es
@@ -3048,21 +3099,23 @@ function analizar(modo) {
   const gasto = o.feed.filter(m => m.gasto && !m.proyecto);
   const delMes = gasto.filter(m => m.mes === objetivo);
   // El mes cerrado se compara completo; el mes en curso, prorrateado al día
-  const prop = modo === "cerrado" ? 1 : o.dia / o.dias_mes;
+  const prop = modo === "cerrado" || ritmo ? 1 : o.dia / o.dias_mes;
+  const enTramo = m => !ritmo || parseInt(String(m.fecha || "0").slice(0, 2), 10) <= o.dia;
 
   // Promedio mensual por categoría en los meses anteriores
   // Lo comprado en el extranjero se analiza como categoría propia: así el alza
   // en dólares se ve como tal y no diluida entre Suscripciones y Otros.
   const porCat = {}, catsPrev = {};
   delMes.forEach(m => { porCat[catDe(m)] = (porCat[catDe(m)] || 0) + m.monto; });
-  gasto.filter(m => previos.includes(m.mes))
+  gasto.filter(m => previos.includes(m.mes) && enTramo(m))
        .forEach(m => { catsPrev[catDe(m)] = (catsPrev[catDe(m)] || 0) + m.monto; });
 
   const desvios = Object.keys(Object.assign({}, porCat, catsPrev)).map(cat => {
     const real = porCat[cat] || 0;
     const esperado = (catsPrev[cat] || 0) / previos.length * prop;
     return {cat, real, esperado, dif: real - esperado};
-  }).filter(d => Math.abs(d.dif) >= 5000)
+    // Las cuentas son un pago único que cambia de día: no dicen nada del ritmo.
+  }).filter(d => Math.abs(d.dif) >= 5000 && !(ritmo && d.cat === CAT_CUENTAS))
     .sort((a,b) => b.dif - a.dif);
 
   // Gastos hormiga: comercios con >=4 compras chicas en el mes
@@ -3077,9 +3130,9 @@ function analizar(modo) {
                            .sort((a,b) => b.monto - a.monto).slice(0, 6);
   const top = comercios.sort((a,b) => b.monto - a.monto).slice(0, 6);
 
-  const totalPrev = previos.reduce((a,mm) =>
+  const totalPrev = ritmo ? o.promedio_mes : previos.reduce((a,mm) =>
     a + gasto.filter(m => m.mes === mm).reduce((s,m) => s + m.monto, 0), 0) / previos.length;
-  const esperadoHoy = totalPrev * prop;
+  const esperadoHoy = ritmo ? o.esperado : totalPrev * prop;
   const real = delMes.reduce((a,m) => a + m.monto, 0);
 
   // Flujo de caja del mes objetivo (cuenta corriente), si la cartola ya llegó
@@ -3102,7 +3155,7 @@ function analizar(modo) {
     return !d || d <= corteDia;
   };
   return {modo, objetivo, meses, previos, real, esperadoHoy, promedioMes: totalPrev,
-          proyectado: prop > 0 ? real / prop : 0, desvios, hormiga, top, flujo,
+          proyectado: ritmo ? o.proyectado : prop > 0 ? real / prop : 0, desvios, hormiga, top, flujo,
           nMovs: delMes.length, corteDia,
           serie: meses.map(mm => gasto.filter(m => m.mes === mm && hastaDia(m))
                                       .reduce((s,m) => s + m.monto, 0))};
@@ -3130,7 +3183,7 @@ function renderAN() {
   if (avisoBox) avisoBox.innerHTML = esCerrado
     ? "Mes <b>" + mesLabel(a.objetivo) + " ya cerrado</b>, completo, contra el promedio de los " +
       a.previos.length + " meses anteriores."
-    : "Mes en curso contra tu propio promedio, prorrateado al día que llevamos. " +
+    : "Mes en curso contra tus últimos " + a.previos.length + " meses, cortados al mismo día. " +
       "No se compara contra un presupuesto teórico.";
   const dif = a.real - a.esperadoHoy;
   const pct = a.esperadoHoy ? dif / a.esperadoHoy * 100 : 0;
