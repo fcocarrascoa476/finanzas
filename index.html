@@ -1748,12 +1748,20 @@ function pintarCuenta(r, vista) {
   if (r.por_pagar) h += f("Tarjeta y cuentas de este mes, por pagar", menos(r.por_pagar));
   if (neto) h += f("Lo que falta pagar de " + esc(p.nombre) + ", neto de aportes y venta",
                    neto < 0 ? menos(-neto) : clp(neto));
+  if (p && p.deuda_aplazada)
+    h += f("Diferencia de " + esc(p.nombre) + ": prestada, sin fecha de devolución",
+           "debes " + clp(p.deuda_aplazada));
   if (r.deuda_tarjeta) h += f("Compras y cuotas que vienen en las próximas facturas", menos(r.deuda_tarjeta));
   if (r.resto_mes) h += f("Lo que queda por gastar este mes", menos(r.resto_mes));
   h += f("Libre para los meses que vienen", clp(r.libre), true);
   h += f("Gasto mensual", menos(vista.burn));
   (r.bajas || []).forEach(b => {
-    h += f("&nbsp;&nbsp;" + esc(b.concepto) + ": baja desde " + mesCorto(b.desde), "+" + clp(b.monto));
+    // Los meses sin cuota, solo si caen dentro de lo que alcanza la plata.
+    const caen = (b.solo || []).length
+      ? (vista.serie || []).filter(s => b.solo.includes(+s.mes.slice(5, 7))).map(s => mesCorto(s.mes)) : null;
+    if (caen && !caen.length) return;
+    h += f("&nbsp;&nbsp;" + esc(b.concepto) + (caen ? ": sin cuota en " + caen.join(" y ")
+      : ": baja desde " + mesCorto(b.desde)), "+" + clp(b.monto));
   });
   if (r.hogar) h += f("Ingreso mensual: " + esc(r.hogar_nombre || "recurrente"), "+" + clp(r.hogar));
   const est = (vista.serie || []).filter(s => s.estacional);
@@ -1861,7 +1869,10 @@ function pintarProyecto(r) {
     "Cuesta <b>" + clp(p.costo) + "</b> en total" +
     (p.aportes ? "; " + clp(p.aportes) + " son regalo" : "") +
     (p.ventas ? " y " + clp(p.ventas) + " de una venta" : "") +
-    ". De tu bolsillo salen <b>" + clp(p.costo_propio) + "</b>, ya descontados de los meses que alcanzan.";
+    (p.deuda_aplazada
+      ? ". La diferencia, <b>" + clp(p.deuda_aplazada) + "</b>, queda prestada sin fecha de devolución: " +
+        "no se descuenta de los meses que alcanzan, pero la debes."
+      : ". De tu bolsillo salen <b>" + clp(p.costo_propio) + "</b>, ya descontados de los meses que alcanzan.");
   const color = {hecho: "var(--green)", pendiente: "var(--muted)", atrasado: "var(--red)"};
   const texto = {hecho: "hecho", pendiente: "pendiente", atrasado: "¿ya ocurrió? confírmalo"};
   document.getElementById("rw-proy-filas").innerHTML = (p.eventos || []).map(e =>
