@@ -1603,8 +1603,12 @@ function renderRT() {
   };
   const esActual = mes === o.mes_actual;
   const recorta = mes !== "todos" && !esActual;
-  const movs = mes === "todos" ? hist
+  // La compra grande va en la lista pero no en los totales ni en los gráficos:
+  // con el pie del auto adentro, diciembre marcaba $6,9M y tapaba el gasto real.
+  const listado = mes === "todos" ? hist
     : hist.filter(m => m.mes === mes && (!recorta || hastaElDia(m)));
+  const movs = listado.filter(m => !m.proyecto);
+  const aparte = listado.reduce((a, m) => a + (m.proyecto ? m.monto : 0), 0);
 
   const total = movs.reduce((a,m) => a + m.monto, 0);
   document.getElementById("rt-gasto").textContent = clp(total);
@@ -1613,7 +1617,9 @@ function renderRT() {
     (mes === "todos" ? "últimos " + meses.length + " meses"
      : esActual ? o.mes_label + " · día " + o.dia + " de " + o.dias_mes
      : (o.meses.find(x => x.v === mes) || {}).label + " · hasta el día " +
-       diaCorte + ", igual que el mes en curso") + filtrado;
+       diaCorte + ", igual que el mes en curso") + filtrado +
+    (aparte ? " · sin " + (((DATA.runway || {}).proyecto || {}).nombre || "la compra grande") +
+      " (" + clp(aparte) + ")" : "");
 
   const cardT = document.getElementById("rt-card-tend");
   if (esActual && o.esperado) {
@@ -1680,7 +1686,7 @@ function renderRT() {
   pintarComparativo(o);
 
   pintarTabla({
-    filas: ordenarBuscar(movs, "rt"), cuerpo: "rt-feed", contador: "rt-n",
+    filas: ordenarBuscar(listado, "rt"), cuerpo: "rt-feed", contador: "rt-n",
     mas: "rt-mas", cols: 7, pref: "rt", todas: (o.feed || []).filter(m => m.gasto),
     fila: m => {
       const esCuotas = m.medio === "Credito" && m.cuotas > 0;
@@ -2179,9 +2185,12 @@ function renderRW() {
   // Lo gastado y no pagado: sin decirlo, fondos y meses no cuadran a mano.
   if (r.por_pagar)
     document.getElementById("rw-hero-accion").innerHTML +=
-      " Los meses ya descuentan <b>" + clp(r.por_pagar) + "</b> de tarjeta y cuentas de este mes que aún no pagas.";
+      " Los meses ya descuentan <b>" + clp(r.por_pagar) + "</b> de tarjeta y cuentas de este mes que aún no pagas" +
+      (r.deuda_tarjeta ? ", y <b>" + clp(r.deuda_tarjeta) +
+        "</b> de cuotas y compras que vienen en las próximas facturas" : "") + ".";
   document.getElementById("rw-fondos-sub").textContent =
-    clp(r.saldo_cuenta) + " en cuenta · " + clp(r.inversiones) + " invertido";
+    clp(r.saldo_cuenta) + " en cuenta · " + clp(r.inversiones) + " invertido" +
+    (r.efectivo ? " · " + clp(r.efectivo) + " en efectivo" : "");
 
   // Lo decidible de verdad, no el residuo. El residuo metía el supermercado y
   // los remedios entre las decisiones libres y casi doblaba el número.
@@ -2292,6 +2301,7 @@ function renderRW() {
   document.getElementById("rw-fuentes").innerHTML =
     "<tr><td>Cuenta corriente</td><td class='num'>" + clp(r.saldo_cuenta) +
       "</td><td>" + esc(r.saldo_al || "") + "</td></tr>" +
+    (r.efectivo ? "<tr><td>Efectivo</td><td class='num'>" + clp(r.efectivo) + "</td><td></td></tr>" : "") +
     "<tr><td>Inversiones</td><td class='num'>" + clp(r.inversiones) +
       "</td><td" + (viejo ? " style='color:var(--red)'" : "") + ">" +
       esc(r.inversiones_al || "—") +
